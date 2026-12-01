@@ -62,6 +62,7 @@ class Router:
             ('POST','/publications'):Route(lambda payload,actor:desk.publish(payload), status=201),
             ('POST','/rollback'):Route(lambda payload,actor:desk.rollback(payload)),
             ('POST',ENDPOINT):Route(desk.decide,'reader'),
+            ('POST',ENDPOINT+'/consult'):Route(desk.consult,'reader'),
             ('POST',ENDPOINT+'/batch'):Route(desk.batch,'reader'),
             ('POST',ENDPOINT+'/inspect'):Route(desk.diagnostics),
         }

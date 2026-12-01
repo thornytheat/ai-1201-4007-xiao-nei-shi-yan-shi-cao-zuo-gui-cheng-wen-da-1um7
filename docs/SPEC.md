@@ -6,6 +6,7 @@
 
 `GET /healthz` 返回健康状态和当前发布游标。`GET /routes` 列出所有路由。
 `POST /answer/batch` 接收最多 30 个无会话请求，返回逐条结果与汇总。
+`POST /answer/consult` 处理同一次咨询的多个子问。请求携带 `session` 与正整数 `turn`，可在 `parts` 中为每个子问单独给出 `text` 与覆盖用 `context`（如 `required_sections` 锁定规程分册、`purpose` 区分用途）。各子问独立走授权、时效与检索链路：具备有效依据的子问先签发回执，缺依据的子问返回 `manual-review` 并在 `follow_up` 中列出补问。正式引文只取该子问可查阅的条文，越权命中仅计入 `exclusions`。同一（会话、轮次、子问）的原样重试返回原结果，不重复签发；新一轮补答不覆盖先前轮次已签发的答复。
 `POST /answer/inspect` 返回查询归一、来源、许可过滤、召回和排序的统计，需要运营角色。
 
 ## 发布与回滚

@@ -24,6 +24,10 @@ class ProcedureHistory:
                     PRIMARY KEY(token,viewer));
                 CREATE TABLE IF NOT EXISTS topics(viewer TEXT, dialog TEXT, revision INTEGER, permissions TEXT,
                     message INTEGER, subject TEXT, PRIMARY KEY(viewer,dialog));
+                CREATE TABLE IF NOT EXISTS consultation_parts(token TEXT, viewer TEXT, dialog TEXT,
+                    turn INTEGER, part_index INTEGER, status TEXT NOT NULL, receipt TEXT NOT NULL,
+                    content TEXT NOT NULL, PRIMARY KEY(token,viewer,part_index));
+                CREATE INDEX IF NOT EXISTS consultation_dialog ON consultation_parts(viewer,dialog,turn,part_index);
                 CREATE INDEX IF NOT EXISTS time_order ON notices(opened,revision);
             ''')
 
@@ -142,3 +146,30 @@ class ProcedureHistory:
             if old is None or (manual_release.cursor,turn)>old:
                 db.execute('REPLACE INTO topics VALUES (?,?,?,?,?,?)',(actor,session,manual_release.cursor,scope,turn,anchor))
             return json.loads(encoded)
+
+    def consultation_part(self, actor, session, turn, part_index):
+        with self.connect() as db:
+            row = db.execute('''SELECT content FROM consultation_parts
+                WHERE viewer=? AND dialog=? AND turn=? AND part_index=?''',
+                             (actor, session, turn, part_index)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def record_consultation_part(self, actor, session, turn, part_index, status, receipt, view):
+        with self.session(write=True) as db:
+            existing = db.execute('''SELECT content FROM consultation_parts
+                WHERE viewer=? AND dialog=? AND turn=? AND part_index=?''',
+                                  (actor, session, turn, part_index)).fetchone()
+            if existing:
+                return json.loads(existing[0])
+            db.execute('INSERT INTO consultation_parts VALUES (?,?,?,?,?,?,?,?)',
+                       (f'{session}#turn-{turn}', actor, session, turn, part_index,
+                        status, receipt, canonical(view)))
+            return view
+
+    def consultation_parts(self, session, actor):
+        with self.connect() as db:
+            rows = db.execute('''SELECT turn,part_index,status,receipt,content FROM consultation_parts
+                WHERE viewer=? AND dialog=? ORDER BY turn,part_index''',(actor,session)).fetchall()
+        return [{'turn': turn, 'index': part_index, 'status': status,
+                 'receipt': receipt, 'view': json.loads(content)}
+                for turn, part_index, status, receipt, content in rows]

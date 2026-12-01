@@ -10,6 +10,7 @@
 | M4 | bench_roles | 过滤不符合执行约束的记录 | `src/labclause/bench_roles/restrictions.py` | `tests/test_bench_roles.py` |
 | M5 | answer_sources | 择优与明确降级 | `src/labclause/answer_sources/ordering.py` | `tests/test_answer_sources.py` |
 | M6 | cited_response | 产出操作回执并汇总 | `src/labclause/cited_response/outcome.py` | `tests/test_cited_response.py` |
+| M7 | consultation | 同次咨询逐问核实、分册隔离与幂等补答 | `src/labclause/consultation/service.py` | `tests/test_consultation.py` |
 
 ## 退化边界
 
@@ -23,5 +24,7 @@
 | TRAP-23 | 临时限制结束时刻 | 相邻窗口被重复禁用 | 使用半开窗口 | `src/labclause/bench_roles/contracts.py` | `tests/test_bench_roles.py::TestGate::test_half_open_control_window` |
 | TRAP-19 | 全局和单记录限制同时命中 | 规则顺序改变处理结果 | 统一按阶段过滤并对结果归因 | `src/labclause/bench_roles/service.py` | `tests/test_bench_roles.py::TestGate::test_overlapping_rules_are_order_independent` |
 | TRAP-53 | 长短和空查询混合批请求 | 候选统计相互影响 | 独立计算候选和排序证据 | `src/labclause/cited_response/service.py` | `tests/test_cited_response.py::TestWorkflow::test_online_and_separate_batch_agree` |
+| TRAP-56 | 同一次咨询含多子问、同一设备简称指向不同分册 | 越权分册的命中被借用为依据 | 逐子问独立授权/检索，`required_sections` 锁定分册，越权命中只进 exclusions | `src/labclause/consultation/contracts.py` | `tests/test_consultation.py::TestConsultation::test_citation_only_uses_records_that_part_can_access` |
+| TRAP-57 | 原样重试同一次补答 | 重复签发或覆盖既有回执 | 按（会话、轮次、子问）幂等缓存，先前轮次答复原样保留 | `src/labclause/ledger.py` | `tests/test_consultation.py::TestConsultation::test_retry_same_turn_returns_original_receipts_without_reissuing` |
 
 运营员可使用 inspect 查看切换前后的诊断。人工处理、禁售和权限缺失由服务使用同一套查询链路产生。

@@ -29,5 +29,5 @@ Compose 使用固定时钟的演示档案，端口只绑定本机。演示请求
 ## 连续操作
 
 `cli seed` 写入初始示例，`cli publish FILE` 发布增量，`cli versions` 查看切换历史。
-`cli answer FILE` 执行在线决策，`cli inspect FILE` 查看分模块证据，`cli rollback FILE` 恢复历史快照。
+`cli answer FILE` 执行在线决策，`cli consult FILE` 处理同一次咨询的多子问逐问核实与幂等补答，`cli inspect FILE` 查看分模块证据，`cli rollback FILE` 恢复历史快照。
 `FILE` 支持 `-` 作为标准输入。CLI 命令通过 `PYTHONPATH=src python3 -m labclause.cli` 调用。

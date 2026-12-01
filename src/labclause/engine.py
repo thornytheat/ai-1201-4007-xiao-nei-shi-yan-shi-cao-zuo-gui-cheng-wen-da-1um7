@@ -10,6 +10,8 @@ from .clause_windows import service as recall
 from .bench_roles import service as gate
 from .answer_sources import service as order
 from .cited_response import service as dispatch
+from .consultation import service as consultation
+from .consultation.contracts import part_requests
 
 
 class BenchDesk:
@@ -75,7 +77,7 @@ class BenchDesk:
     def batch(self, body, actor):
         submitted = rows(body, 'queries', 30)
         if any(not isinstance(row, dict) or row.get('session') for row in submitted):
-            raise InputError('batch requires independent query objects')
+            raise InputError('batch requires independent query objects; use the consultation endpoint for session turns')
         # Pin the server clock once for the batch. Every row still computes its own
         # candidate features, permission set and term contributions.
         point = self.clock()
@@ -84,6 +86,39 @@ class BenchDesk:
         fixed.clock = lambda: point
         replies = [fixed.decide(request, actor) for request in submitted]
         return {'results':replies,'reconciliation':dispatch.replay_summary(replies)}
+
+    def consult(self, envelope, actor):
+        """同一次咨询逐问核实：各子问独立授权与检索，已具依据的先签，缺依据的转人工补问。"""
+        object_value(envelope, 'request')
+        session = wording(envelope.get('session', ''), 'session', 80)
+        if not session or not envelope.get('turn'):
+            raise InputError('session and positive turn must appear together')
+        turn = integer(envelope.get('turn', 0), 'turn', 1, 100000)
+        now = self.clock()
+        frame, _ = self.store.frame(now)
+        probe = intake.preflight(envelope, actor, frame, now)
+        if not intake.diagnostics(probe, frame)['fits_question_budget']:
+            raise InputError('too many topic groups')
+        sub_requests = part_requests(envelope)
+        views = []
+        signed = manual = 0
+        for index, sub_request in enumerate(sub_requests):
+            cached = self.store.consultation_part(actor.key, session, turn, index)
+            if cached is not None:
+                view = cached
+            else:
+                receipt = self.decide(sub_request, actor)
+                view = consultation.part_view(index, sub_request, receipt)
+                self.store.record_consultation_part(
+                    actor.key, session, turn, index, view['status'], view['receipt'], view)
+            if view['status'] == 'answer-with-current-procedure':
+                signed += 1
+            else:
+                manual += 1
+            views.append(view)
+        return {'status': 'answer-with-current-procedure' if manual == 0 else 'manual-review',
+                'session': session, 'turn': turn, 'parts': views,
+                'summary': {'parts': len(views), 'signed': signed, 'manual_review': manual}}
 
     def diagnostics(self, raw, actor):
         if not actor.operator:

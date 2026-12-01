@@ -54,6 +54,27 @@ class TestHttpAndPersistence(CaseData):
         self.assertIn('only operators',reader[1]['error'])
         self.assertEqual(self.request_http(endpoint,ENDPOINT,bad)[0],200)
 
+    def test_consultation_endpoint_signs_supported_part_and_gates_other(self):
+        endpoint = self.start()
+        consultation = {
+            'text': 'microscope intake? microscope courier receiving?',
+            'context': {'purpose': 'reservations', 'language': 'en'},
+            'session': 'http-consult', 'turn': 1, 'limit': 4,
+            'parts': [
+                {'text': 'microscope intake', 'context': {'required_sections': ['IM-4']}},
+                {'text': 'microscope courier receiving',
+                 'context': {'purpose': '', 'required_sections': ['SH-2']}},
+            ]}
+        status, payload = self.request_http(endpoint, ENDPOINT + '/consult', consultation)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload['summary'], {'parts': 2, 'signed': 1, 'manual_review': 1})
+        self.assertEqual([item['id'] for item in payload['parts'][0]['items']], ['scope-14'])
+        self.assertEqual(payload['parts'][1]['status'], 'manual-review')
+        # 原样重试不重复签发。
+        self.assertEqual(self.request_http(endpoint, ENDPOINT + '/consult', consultation), (status, payload))
+        self.assertEqual(self.request_http(endpoint, ENDPOINT + '/consult', consultation,
+                                           key='field-reader-local')[0], 200)
+
     def test_sqlite_allows_only_one_expected_cursor_writer(self):
         with self.desk.store.connect() as connection:
             self.assertEqual(connection.execute('PRAGMA journal_mode').fetchone()[0],'wal')
